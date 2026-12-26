@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tủ Sách Của Tôi</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <div class="main-card">
+      <!-- Top Header -->
+      <header class="app-header">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+              <path d="M8 7h8M8 11h6"/>
+            </svg>
+          </span>
+          <h1>TỦ SÁCH CỦA TÔI</h1>
+        </div>
+
+        <div class="header-stats">
+          <span class="stat-pill stat-total" id="statTotal">Tổng số: 0 cuốn</span>
+          <span class="stat-pill stat-reading" id="statReading">Đang đọc: 0</span>
+          <span class="stat-pill stat-completed" id="statCompleted">Đã đọc: 0</span>
+
+          <button class="theme-toggle" id="themeToggle" type="button" aria-label="Chuyển chế độ sáng/tối" title="Chuyển chế độ sáng/tối">
+            <span class="toggle-track">
+              <span class="toggle-thumb">&#9790;</span>
+            </span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Search & Filter Toolbar -->
+      <section class="toolbar">
+        <div class="search-wrap">
+          <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+          </svg>
+          <input type="text" id="searchInput" placeholder="Tìm kiếm theo tên sách, tác giả, thể loại, kệ..." aria-label="Tìm kiếm sách" />
+        </div>
+
+        <div class="filter-row">
+          <div class="status-pills" id="statusPills">
+            <button class="pill active" data-status="all">Tất cả</button>
+            <button class="pill" data-status="completed">Đã đọc</button>
+            <button class="pill" data-status="reading">Đang đọc</button>
+            <button class="pill" data-status="unread">Chưa đọc</button>
+          </div>
+
+          <div class="filter-controls">
+            <select id="sortSelect" class="control-select" aria-label="Sắp xếp">
+              <option value="default">Sắp xếp: Mới thêm</option>
+              <option value="title">Sắp xếp: Tên A-Z</option>
+              <option value="rating">Sắp xếp: Đánh giá cao</option>
+            </select>
+
+            <div class="view-toggle" role="group" aria-label="Chế độ hiển thị">
+              <button class="view-btn active" id="gridViewBtn" type="button" title="Dạng lưới">&#8862;</button>
+              <button class="view-btn" id="listViewBtn" type="button" title="Dạng danh sách">&#9776;</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Book Grid / List -->
+      <main class="books-container" id="booksContainer"></main>
+    </div>
+  </div>
+
+  <!-- Detail Preview Modal (matches floating card in reference) -->
+  <div class="preview-backdrop" id="previewModal" role="dialog" aria-modal="true" aria-labelledby="previewTitle">
+    <div class="preview-card">
+      <button class="preview-close" id="previewClose" type="button" aria-label="Đóng">&times;</button>
+      <div class="preview-cover-stage" id="previewCoverStage"></div>
+      <div class="preview-body">
+        <h2 id="previewTitle"></h2>
+        <p class="preview-author" id="previewAuthor"></p>
+        <p class="preview-shelf" id="previewShelf"></p>
+        <div class="preview-meta-row" id="previewMetaRow"></div>
+        <p class="preview-desc" id="previewDesc"></p>
+        <div class="preview-tags" id="previewTags"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="data/books.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
