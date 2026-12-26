@@ -249,7 +249,10 @@
           </div>
         </div>
         <div class="book-hover-popover" aria-hidden="true">
-          <div class="popover-stage">${buildCoverBox(book)}</div>
+          <div class="popover-stage">
+            <div class="popover-blur-bg">${buildCoverBox(book)}</div>
+            ${buildCoverBox(book)}
+          </div>
           <div class="popover-body">
             <div class="popover-title">${escapeHtml(book.title)}</div>
             <div class="popover-author">${escapeHtml(book.author || 'Chưa rõ tác giả')}</div>

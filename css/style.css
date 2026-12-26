@@ -422,18 +422,52 @@ body.dark .toggle-thumb {
 }
 
 .popover-stage {
-  background: linear-gradient(180deg, #dce5e1 0%, #c8d5cf 100%);
-  padding: 14px;
+  position: relative;
+  overflow: hidden;
+  background: #e5ebe8;
+  padding: 16px;
   display: flex;
   justify-content: center;
 }
 
 body.dark .popover-stage {
-  background: linear-gradient(180deg, #243630 0%, #1b2924 100%);
+  background: #1d2b26;
+}
+
+.popover-blur-bg {
+  position: absolute;
+  inset: -24px;
+  filter: blur(24px) saturate(1.5);
+  opacity: 0.55;
+  transform: scale(1.25);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.popover-blur-bg img,
+.popover-blur-bg .proc-cover {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.popover-stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.5) 100%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+body.dark .popover-stage::after {
+  background: linear-gradient(180deg, rgba(16, 25, 22, 0.25) 0%, rgba(16, 25, 22, 0.55) 100%);
 }
 
 .popover-stage .cover-box {
   max-width: 112px;
+  position: relative;
+  z-index: 2;
 }
 
 .popover-body {
