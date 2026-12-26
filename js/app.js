@@ -204,6 +204,7 @@
     const coverIdx = findIdx(['cover', 'ảnh bìa', 'anh bia', 'image', 'hình'], 2);
     const statusIdx = findIdx(['status', 'trạng thái', 'trang thai'], 3);
     const dateIdx = findIdx(['date', 'ngày thêm', 'ngay them', 'ngày'], 4);
+    const pageIdx = findIdx(['page', 'số trang', 'so trang', 'trang'], 5);
 
     return rows
       .slice(1)
@@ -213,6 +214,7 @@
         cover: cols[coverIdx] || '',
         status: normalizeStatus(cols[statusIdx]),
         date: formatSheetDate(cols[dateIdx]),
+        page: String(cols[pageIdx] ?? '').trim(),
       }))
       .filter((b) => b.title);
   }
@@ -307,12 +309,14 @@
 
       const statusKey = book.status || 'unread';
       const statusLabel = STATUS_LABELS[statusKey] || 'Chưa đọc';
+      const pageLabel = book.page ? `Trang ${book.page}` : '';
 
       card.innerHTML = `
         <div class="cover-stage">${buildCoverBox(book)}</div>
         <div class="card-info">
           <h3 class="book-title">${escapeHtml(book.title)}</h3>
           <p class="book-author">${escapeHtml(book.author || 'Chưa rõ tác giả')}</p>
+          ${pageLabel ? `<span class="book-page">${escapeHtml(pageLabel)}</span>` : ''}
           <div class="book-footer-meta">
             <span class="status-chip status-${escapeHtml(statusKey)}">
               <span class="dot"></span>${escapeHtml(statusLabel)}
@@ -328,6 +332,7 @@
           <div class="popover-body">
             <div class="popover-title">${escapeHtml(book.title)}</div>
             <div class="popover-author">${escapeHtml(book.author || 'Chưa rõ tác giả')}</div>
+            ${pageLabel ? `<div class="book-page">${escapeHtml(pageLabel)}</div>` : ''}
             <div class="popover-meta-line">
               <span class="status-chip status-${escapeHtml(statusKey)}">
                 <span class="dot"></span>${escapeHtml(statusLabel)}
@@ -354,6 +359,7 @@
     el.previewAuthor.textContent = book.author || '';
     el.previewMetaRow.innerHTML = `
       <span class="status-chip status-${escapeHtml(statusKey)}"><span class="dot"></span>${escapeHtml(statusLabel)}</span>
+      ${book.page ? `<span class="book-page">Trang ${escapeHtml(book.page)}</span>` : ''}
       ${book.date ? `<span class="book-date">Ngày thêm: ${escapeHtml(book.date)}</span>` : ''}
     `;
 
