@@ -295,8 +295,8 @@ body.dark .toggle-thumb {
    ========================================================================== */
 .books-container {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+  gap: 14px;
 }
 
 .books-container.list-view {
@@ -308,32 +308,32 @@ body.dark .toggle-thumb {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: 12px;
-  padding: 10px;
+  padding: 8px;
   display: flex;
   flex-direction: column;
   cursor: pointer;
+  position: relative;
   transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .book-card:hover {
-  transform: translateY(-2px);
   border-color: var(--border-hover);
-  box-shadow: 0 8px 20px rgba(24, 62, 50, 0.08);
+  z-index: 30;
 }
 
 .cover-stage {
   background: var(--bg-cover-stage);
   border-radius: 8px;
-  padding: 14px 20px;
+  padding: 10px 12px;
   display: flex;
   justify-content: center;
   align-items: center;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .cover-box {
   width: 100%;
-  max-width: 106px;
+  max-width: 130px;
   aspect-ratio: 2 / 3;
   border-radius: 4px;
   overflow: hidden;
@@ -392,8 +392,68 @@ body.dark .toggle-thumb {
 .card-info {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 3px;
   flex: 1;
+}
+
+/* Floating Hover Popover (matches elevated card in reference) */
+.book-hover-popover {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%) scale(0.95);
+  width: 220px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 20px 44px rgba(15, 38, 30, 0.22);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  z-index: 50;
+}
+
+.books-container:not(.list-view) .book-card:hover .book-hover-popover {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) scale(1);
+}
+
+.popover-stage {
+  background: linear-gradient(180deg, #dce5e1 0%, #c8d5cf 100%);
+  padding: 14px;
+  display: flex;
+  justify-content: center;
+}
+
+body.dark .popover-stage {
+  background: linear-gradient(180deg, #243630 0%, #1b2924 100%);
+}
+
+.popover-stage .cover-box {
+  max-width: 112px;
+}
+
+.popover-body {
+  padding: 12px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.popover-title {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text-main);
+}
+
+.popover-author {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 4px;
 }
 
 .book-title {

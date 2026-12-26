@@ -248,6 +248,16 @@
             </span>
           </div>
         </div>
+        <div class="book-hover-popover" aria-hidden="true">
+          <div class="popover-stage">${buildCoverBox(book)}</div>
+          <div class="popover-body">
+            <div class="popover-title">${escapeHtml(book.title)}</div>
+            <div class="popover-author">${escapeHtml(book.author || 'Chưa rõ tác giả')}</div>
+            <span class="status-chip status-${escapeHtml(statusKey)}">
+              <span class="dot"></span>${escapeHtml(statusLabel)}
+            </span>
+          </div>
+        </div>
       `;
 
       card.addEventListener('click', () => openPreview(book));
