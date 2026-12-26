@@ -215,7 +215,10 @@
     el.container.innerHTML = '';
 
     if (books.length === 0) {
-      el.container.innerHTML = '<div class="empty-state">Không tìm thấy cuốn sách nào phù hợp.</div>';
+      const isFileProtocol = window.location.protocol === 'file:';
+      el.container.innerHTML = isFileProtocol && state.books.length === 0
+        ? '<div class="empty-state">Trình duyệt chặn tải Google Sheet khi mở trực tiếp bằng <code>file://</code> (CORS). Hãy mở trên <b>GitHub Pages</b> hoặc chạy <code>python3 -m http.server 8000</code> rồi vào <code>http://localhost:8000</code>.</div>'
+        : '<div class="empty-state">Không tìm thấy cuốn sách nào phù hợp.</div>';
       return;
     }
 
