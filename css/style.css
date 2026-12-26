@@ -523,9 +523,8 @@ body.dark .popover-stage::after {
   align-items: center;
   gap: 5px;
   font-size: 11px;
-  font-weight: 600;
-  padding: 3px 8px;
-  border-radius: 6px;
+  font-weight: 500;
+  color: var(--text-muted);
 }
 
 .status-chip .dot {
@@ -534,18 +533,18 @@ body.dark .popover-stage::after {
   border-radius: 50%;
 }
 
-.status-completed { background: #e8f5e9; color: #246a33; }
+.status-completed { color: #246a33; }
 .status-completed .dot { background: #2e9d48; }
 
-.status-reading { background: #fff3e2; color: #ad5d14; }
+.status-reading { color: #b45d14; }
 .status-reading .dot { background: #e68a2e; }
 
-.status-unread { background: #f1f3f2; color: #5b6964; }
-.status-unread .dot { background: #8a9994; }
+.status-unread { color: var(--text-muted); }
+.status-unread .dot { background: #9aa8a3; }
 
-body.dark .status-completed { background: #1d3823; color: #87d696; }
-body.dark .status-reading { background: #3b2a19; color: #f3b574; }
-body.dark .status-unread { background: #26312d; color: #9db0a9; }
+body.dark .status-completed { color: #87d696; }
+body.dark .status-reading { color: #f3b574; }
+body.dark .status-unread { color: #9db0a9; }
 
 /* List View Variant */
 .books-container.list-view .book-card {
