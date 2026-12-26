@@ -52,11 +52,34 @@
     return h;
   }
 
+  function resolveCoverUrl(rawCover) {
+    const val = (rawCover || '').trim();
+    if (!val) return '';
+
+    // Convert Google Drive share links to direct image URLs
+    const driveFileMatch = val.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+    if (driveFileMatch) {
+      return `https://lh3.googleusercontent.com/d/${driveFileMatch[1]}`;
+    }
+    const driveIdMatch = val.match(/drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/);
+    if (driveIdMatch) {
+      return `https://lh3.googleusercontent.com/d/${driveIdMatch[1]}`;
+    }
+
+    // If user only puts a filename (e.g. "dac-nhan-tam.jpg"), look inside covers/
+    if (!val.startsWith('http://') && !val.startsWith('https://') && !val.startsWith('data:') && !val.includes('/')) {
+      return `covers/${val}`;
+    }
+
+    return val;
+  }
+
   function buildCoverBox(book) {
-    if (book.cover) {
+    const coverUrl = resolveCoverUrl(book.cover);
+    if (coverUrl) {
       return `
         <div class="cover-box">
-          <img class="cover-img" src="${escapeHtml(book.cover)}" alt="${escapeHtml(book.title)}" loading="lazy" />
+          <img class="cover-img" src="${escapeHtml(coverUrl)}" alt="${escapeHtml(book.title)}" loading="lazy" />
         </div>
       `;
     }
