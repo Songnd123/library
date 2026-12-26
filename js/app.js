@@ -308,6 +308,9 @@
     const res = await fetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const text = await res.text();
+    if (text.trim().startsWith('<')) {
+      throw new Error('Sheet is private or returned HTML instead of CSV');
+    }
     const rows = parseCsv(text);
     return mapCsvRowsToBooks(rows);
   }
