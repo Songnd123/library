@@ -66,17 +66,6 @@
       return `https://lh3.googleusercontent.com/d/${driveIdMatch[1]}`;
     }
 
-    // If user only puts a filename (e.g. "dac-nhan-tam.jpg"), look inside covers/
-    if (
-      !val.startsWith('http://') &&
-      !val.startsWith('https://') &&
-      !val.startsWith('data:') &&
-      !val.startsWith('blob:') &&
-      !val.includes('/')
-    ) {
-      return `covers/${val}`;
-    }
-
     return val;
   }
 
@@ -537,23 +526,7 @@
       try {
         state.books = await loadFromCsvUrl(sheetUrl);
       } catch (err) {
-        console.warn('Không tải được Google Sheet CSV, chuyển sang nguồn dự phòng:', err);
-      }
-    }
-
-    if (state.books.length === 0) {
-      try {
-        state.books = await loadFromCsvUrl('data/books.csv');
-      } catch {
-        // Fallback when opened directly via file:// without a local server
-        if (Array.isArray(window.LIBRARY_BOOKS)) {
-          state.books = window.LIBRARY_BOOKS.map((b) => ({
-            title: b.title || '',
-            author: b.author || '',
-            cover: b.cover || '',
-            status: normalizeStatus(b.status),
-          }));
-        }
+        console.warn('Không tải được Google Sheet CSV:', err);
       }
     }
 
