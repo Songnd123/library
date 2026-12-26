@@ -67,7 +67,13 @@
     }
 
     // If user only puts a filename (e.g. "dac-nhan-tam.jpg"), look inside covers/
-    if (!val.startsWith('http://') && !val.startsWith('https://') && !val.startsWith('data:') && !val.includes('/')) {
+    if (
+      !val.startsWith('http://') &&
+      !val.startsWith('https://') &&
+      !val.startsWith('data:') &&
+      !val.startsWith('blob:') &&
+      !val.includes('/')
+    ) {
       return `covers/${val}`;
     }
 
@@ -92,6 +98,16 @@
         </div>
       </div>
     `;
+  }
+
+  function toGoogleSheetXlsxUrl(rawUrl) {
+    const url = (rawUrl || '').trim();
+    if (!url) return '';
+    const match = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+    if (match) {
+      return `https://docs.google.com/spreadsheets/d/${match[1]}/export?format=xlsx`;
+    }
+    return '';
   }
 
   function toGoogleSheetCsvUrl(rawUrl) {
@@ -315,11 +331,196 @@
     return mapCsvRowsToBooks(rows);
   }
 
+  async function loadFromGoogleSheetXlsx(xlsxUrl) {
+    if (typeof window.JSZip === 'undefined') {
+      throw new Error('JSZip not loaded');
+    }
+    const res = await fetch(xlsxUrl);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const buffer = await res.arrayBuffer();
+    const zip = await window.JSZip.loadAsync(buffer);
+
+    const readXml = async (path) => {
+      const file = zip.file(path);
+      if (!file) return null;
+      const text = await file.async('text');
+      return new DOMParser().parseFromString(text, 'application/xml');
+    };
+
+    const getMimeType = (path) => {
+      const lower = path.toLowerCase();
+      if (lower.endsWith('.png')) return 'image/png';
+      if (lower.endsWith('.webp')) return 'image/webp';
+      if (lower.endsWith('.gif')) return 'image/gif';
+      return 'image/jpeg';
+    };
+
+    const mediaUrls = {};
+    const mediaFiles = Object.keys(zip.files).filter((p) => p.startsWith('xl/media/'));
+    await Promise.all(
+      mediaFiles.map(async (path) => {
+        const blob = await zip.file(path).async('blob');
+        const typedBlob = new Blob([blob], { type: getMimeType(path) });
+        mediaUrls[path] = URL.createObjectURL(typedBlob);
+      })
+    );
+
+    // 1. Parse sharedStrings
+    const sharedStrings = [];
+    const ssDoc = await readXml('xl/sharedStrings.xml');
+    if (ssDoc) {
+      ssDoc.querySelectorAll('si').forEach((si) => {
+        const parts = Array.from(si.querySelectorAll('t')).map((t) => t.textContent || '');
+        sharedStrings.push(parts.join(''));
+      });
+    }
+
+    // 2. Map richData in-cell images (vm attribute -> media path)
+    const vmToMediaUrl = {};
+    const metaDoc = await readXml('xl/metadata.xml');
+    const rvDoc = await readXml('xl/richData/rdrichvalue.xml');
+    const rvRelDoc = await readXml('xl/richData/richValueRel.xml');
+    const rvRelsDoc = await readXml('xl/richData/_rels/richValueRel.xml.rels');
+
+    if (metaDoc && rvDoc && rvRelDoc && rvRelsDoc) {
+      const rIdToMedia = {};
+      rvRelsDoc.querySelectorAll('Relationship').forEach((rel) => {
+        const id = rel.getAttribute('Id');
+        const target = (rel.getAttribute('Target') || '').replace(/^\.\.\//, 'xl/');
+        if (id && mediaUrls[target]) rIdToMedia[id] = mediaUrls[target];
+      });
+
+      const relIndexToMedia = [];
+      rvRelDoc.querySelectorAll('rel').forEach((rel) => {
+        const rId = rel.getAttribute('r:id') || rel.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+        relIndexToMedia.push(rIdToMedia[rId] || '');
+      });
+
+      const rvIndexToMedia = [];
+      rvDoc.querySelectorAll('rv').forEach((rv) => {
+        const vEls = rv.querySelectorAll('v');
+        let url = '';
+        vEls.forEach((v) => {
+          const idx = Number(v.textContent);
+          if (!Number.isNaN(idx) && relIndexToMedia[idx]) {
+            url = relIndexToMedia[idx];
+          }
+        });
+        rvIndexToMedia.push(url);
+      });
+
+      const valueMetaBlocks = metaDoc.querySelectorAll('valueMetadata bk rc');
+      valueMetaBlocks.forEach((rc, idx) => {
+        const vIdx = Number(rc.getAttribute('v'));
+        if (!Number.isNaN(vIdx) && rvIndexToMedia[vIdx]) {
+          vmToMediaUrl[String(idx + 1)] = rvIndexToMedia[vIdx];
+        }
+      });
+    }
+
+    // 3. Map floating drawing images (row,col -> mediaUrl)
+    const coordToMediaUrl = {};
+    const drawingDoc = await readXml('xl/drawings/drawing1.xml');
+    const drawingRelsDoc = await readXml('xl/drawings/_rels/drawing1.xml.rels');
+    if (drawingDoc && drawingRelsDoc) {
+      const dRIdToMedia = {};
+      drawingRelsDoc.querySelectorAll('Relationship').forEach((rel) => {
+        const id = rel.getAttribute('Id');
+        const target = (rel.getAttribute('Target') || '').replace(/^\.\.\//, 'xl/');
+        if (id && mediaUrls[target]) dRIdToMedia[id] = mediaUrls[target];
+      });
+
+      drawingDoc.querySelectorAll('twoCellAnchor, oneCellAnchor').forEach((anchor) => {
+        const from = anchor.querySelector('from');
+        const blip = anchor.querySelector('blip');
+        if (!from || !blip) return;
+        const col = Number(from.querySelector('col')?.textContent);
+        const row = Number(from.querySelector('row')?.textContent);
+        const rId = blip.getAttribute('r:embed') || blip.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed');
+        if (!Number.isNaN(col) && !Number.isNaN(row) && dRIdToMedia[rId]) {
+          coordToMediaUrl[`${row}:${col}`] = dRIdToMedia[rId];
+        }
+      });
+    }
+
+    // 4. Parse sheet1.xml cells
+    const sheetDoc = await readXml('xl/worksheets/sheet1.xml');
+    if (!sheetDoc) return [];
+
+    const colLettersToIndex = (letters) => {
+      let col = 0;
+      for (let i = 0; i < letters.length; i += 1) {
+        col = col * 26 + (letters.charCodeAt(i) - 64);
+      }
+      return col - 1;
+    };
+
+    const gridRows = [];
+    sheetDoc.querySelectorAll('sheetData > row').forEach((rowEl) => {
+      const rIdx = Number(rowEl.getAttribute('r')) - 1;
+      if (Number.isNaN(rIdx) || rIdx < 0) return;
+      if (!gridRows[rIdx]) gridRows[rIdx] = [];
+
+      rowEl.querySelectorAll('c').forEach((cEl) => {
+        const ref = cEl.getAttribute('r') || '';
+        const colMatch = ref.match(/^([A-Z]+)/);
+        if (!colMatch) return;
+        const cIdx = colLettersToIndex(colMatch[1]);
+
+        const vm = cEl.getAttribute('vm');
+        if (vm && vmToMediaUrl[vm]) {
+          gridRows[rIdx][cIdx] = vmToMediaUrl[vm];
+          return;
+        }
+
+        const coordKey = `${rIdx}:${cIdx}`;
+        if (coordToMediaUrl[coordKey]) {
+          gridRows[rIdx][cIdx] = coordToMediaUrl[coordKey];
+          return;
+        }
+
+        const type = cEl.getAttribute('t');
+        const vText = cEl.querySelector('v')?.textContent || '';
+        const inlineText = cEl.querySelector('is t')?.textContent || '';
+        if (type === 's') {
+          gridRows[rIdx][cIdx] = sharedStrings[Number(vText)] || '';
+        } else if (type === 'inlineStr') {
+          gridRows[rIdx][cIdx] = inlineText;
+        } else {
+          gridRows[rIdx][cIdx] = vText;
+        }
+      });
+    });
+
+    // Attach any floating drawing images that weren't matched to an existing cell
+    Object.entries(coordToMediaUrl).forEach(([key, url]) => {
+      const [rStr, cStr] = key.split(':');
+      const rIdx = Number(rStr);
+      const cIdx = Number(cStr);
+      if (gridRows[rIdx] && !gridRows[rIdx][cIdx]) {
+        gridRows[rIdx][cIdx] = url;
+      }
+    });
+
+    const compactRows = gridRows.filter((r) => Array.isArray(r) && r.some((cell) => (cell || '').trim() !== ''));
+    return mapCsvRowsToBooks(compactRows);
+  }
+
   async function init() {
     bindEvents();
 
-    const sheetUrl = toGoogleSheetCsvUrl(window.LIBRARY_CONFIG?.sheetCsvUrl);
-    if (sheetUrl) {
+    const rawSheetUrl = window.LIBRARY_CONFIG?.sheetCsvUrl;
+    const xlsxUrl = toGoogleSheetXlsxUrl(rawSheetUrl);
+    if (xlsxUrl) {
+      try {
+        state.books = await loadFromGoogleSheetXlsx(xlsxUrl);
+      } catch (err) {
+        console.warn('Không tải được Google Sheet XLSX, thử CSV:', err);
+      }
+    }
+
+    const sheetUrl = toGoogleSheetCsvUrl(rawSheetUrl);
+    if (state.books.length === 0 && sheetUrl) {
       try {
         state.books = await loadFromCsvUrl(sheetUrl);
       } catch (err) {
