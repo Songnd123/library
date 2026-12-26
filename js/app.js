@@ -160,6 +160,34 @@
     return 'unread';
   }
 
+  function formatSheetDate(rawVal) {
+    const val = String(rawVal ?? '').trim();
+    if (!val) return '';
+    // Handle Excel/Google Sheets numeric date serial (e.g. 46382 -> 26/12/2026)
+    if (/^\d{5}(\.\d+)?$/.test(val)) {
+      const serial = Math.floor(Number(val));
+      const ms = (serial - 25569) * 86400 * 1000;
+      const d = new Date(ms);
+      if (!Number.isNaN(d.getTime())) {
+        const dd = String(d.getUTCDate()).padStart(2, '0');
+        const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+        const yyyy = d.getUTCFullYear();
+        return `${dd}/${mm}/${yyyy}`;
+      }
+    }
+    return val;
+  }
+
+  function parseDateTimestamp(dateStr) {
+    if (!dateStr) return 0;
+    const dmy = dateStr.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+    if (dmy) {
+      return new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1])).getTime();
+    }
+    const ts = Date.parse(dateStr);
+    return Number.isNaN(ts) ? 0 : ts;
+  }
+
   function mapCsvRowsToBooks(rows) {
     if (rows.length < 2) return [];
     const headers = rows[0].map((h) => h.toLowerCase().trim());
@@ -173,6 +201,7 @@
     const authorIdx = findIdx(['author', 'tác giả', 'tac gia'], 1);
     const coverIdx = findIdx(['cover', 'ảnh bìa', 'anh bia', 'image', 'hình'], 2);
     const statusIdx = findIdx(['status', 'trạng thái', 'trang thai'], 3);
+    const dateIdx = findIdx(['date', 'ngày thêm', 'ngay them', 'ngày'], 4);
 
     return rows
       .slice(1)
@@ -181,6 +210,7 @@
         author: cols[authorIdx] || '',
         cover: cols[coverIdx] || '',
         status: normalizeStatus(cols[statusIdx]),
+        date: formatSheetDate(cols[dateIdx]),
       }))
       .filter((b) => b.title);
   }
@@ -196,7 +226,7 @@
     if (state.sort === 'title') {
       return [...list].sort((a, b) => (a.title || '').localeCompare(b.title || '', 'vi'));
     }
-    return list;
+    return [...list].sort((a, b) => parseDateTimestamp(b.date) - parseDateTimestamp(a.date));
   }
 
   function renderStats() {
@@ -238,6 +268,7 @@
             <span class="status-chip status-${escapeHtml(statusKey)}">
               <span class="dot"></span>${escapeHtml(statusLabel)}
             </span>
+            ${book.date ? `<span class="book-date">${escapeHtml(book.date)}</span>` : ''}
           </div>
         </div>
         <div class="book-hover-popover" aria-hidden="true">
@@ -248,9 +279,12 @@
           <div class="popover-body">
             <div class="popover-title">${escapeHtml(book.title)}</div>
             <div class="popover-author">${escapeHtml(book.author || 'Chưa rõ tác giả')}</div>
-            <span class="status-chip status-${escapeHtml(statusKey)}">
-              <span class="dot"></span>${escapeHtml(statusLabel)}
-            </span>
+            <div class="popover-meta-line">
+              <span class="status-chip status-${escapeHtml(statusKey)}">
+                <span class="dot"></span>${escapeHtml(statusLabel)}
+              </span>
+              ${book.date ? `<span class="book-date">${escapeHtml(book.date)}</span>` : ''}
+            </div>
           </div>
         </div>
       `;
@@ -269,6 +303,7 @@
     el.previewAuthor.textContent = book.author || '';
     el.previewMetaRow.innerHTML = `
       <span class="status-chip status-${escapeHtml(statusKey)}"><span class="dot"></span>${escapeHtml(statusLabel)}</span>
+      ${book.date ? `<span class="book-date">Ngày thêm: ${escapeHtml(book.date)}</span>` : ''}
     `;
 
     el.previewModal.classList.add('open');

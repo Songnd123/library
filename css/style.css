@@ -477,6 +477,19 @@ body.dark .popover-stage::after {
   margin-bottom: 4px;
 }
 
+.popover-meta-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.book-date {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
 .book-title {
   font-size: 14px;
   font-weight: 700;
