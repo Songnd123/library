@@ -32,10 +32,7 @@
     previewCoverStage: document.getElementById('previewCoverStage'),
     previewTitle: document.getElementById('previewTitle'),
     previewAuthor: document.getElementById('previewAuthor'),
-    previewShelf: document.getElementById('previewShelf'),
     previewMetaRow: document.getElementById('previewMetaRow'),
-    previewDesc: document.getElementById('previewDesc'),
-    previewTags: document.getElementById('previewTags'),
   };
 
   function escapeHtml(str) {
@@ -67,7 +64,6 @@
     return `
       <div class="cover-box">
         <div class="proc-cover ${theme}">
-          <span class="proc-cat">${escapeHtml(book.category || 'Sách')}</span>
           <span class="proc-title">${escapeHtml(book.title)}</span>
           <span class="proc-author">${escapeHtml(book.author || '')}</span>
         </div>
@@ -75,10 +71,90 @@
     `;
   }
 
-  function renderStars(rating) {
-    const num = Math.max(0, Math.min(5, Math.round(Number(rating) || 0)));
-    if (!num) return '';
-    return `<span class="stars" aria-label="${num} sao">${'★'.repeat(num)}${'☆'.repeat(5 - num)}</span>`;
+  function toGoogleSheetCsvUrl(rawUrl) {
+    const url = (rawUrl || '').trim();
+    if (!url) return '';
+    if (url.includes('output=csv') || url.includes('tqx=out:csv') || url.endsWith('.csv')) {
+      return url;
+    }
+    const match = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+    if (match) {
+      const gidMatch = url.match(/[?&#]gid=(\d+)/);
+      const gidParam = gidMatch ? `&gid=${gidMatch[1]}` : '';
+      return `https://docs.google.com/spreadsheets/d/${match[1]}/gviz/tq?tqx=out:csv${gidParam}`;
+    }
+    return url;
+  }
+
+  function parseCsv(text) {
+    const rows = [];
+    let row = [];
+    let field = '';
+    let inQuotes = false;
+
+    for (let i = 0; i < text.length; i += 1) {
+      const ch = text[i];
+      if (inQuotes) {
+        if (ch === '"' && text[i + 1] === '"') {
+          field += '"';
+          i += 1;
+        } else if (ch === '"') {
+          inQuotes = false;
+        } else {
+          field += ch;
+        }
+      } else if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ',') {
+        row.push(field.trim());
+        field = '';
+      } else if (ch === '\n' || ch === '\r') {
+        if (ch === '\r' && text[i + 1] === '\n') i += 1;
+        row.push(field.trim());
+        if (row.some((c) => c !== '')) rows.push(row);
+        row = [];
+        field = '';
+      } else {
+        field += ch;
+      }
+    }
+    if (field !== '' || row.length > 0) {
+      row.push(field.trim());
+      if (row.some((c) => c !== '')) rows.push(row);
+    }
+    return rows;
+  }
+
+  function normalizeStatus(val) {
+    const s = (val || '').trim().toLowerCase();
+    if (s === 'completed' || s === 'đã đọc' || s === 'da doc') return 'completed';
+    if (s === 'reading' || s === 'đang đọc' || s === 'dang doc') return 'reading';
+    return 'unread';
+  }
+
+  function mapCsvRowsToBooks(rows) {
+    if (rows.length < 2) return [];
+    const headers = rows[0].map((h) => h.toLowerCase().trim());
+
+    const findIdx = (candidates, fallback) => {
+      const idx = headers.findIndex((h) => candidates.some((c) => h.includes(c)));
+      return idx !== -1 ? idx : fallback;
+    };
+
+    const titleIdx = findIdx(['title', 'tên sách', 'ten sach', 'sách'], 0);
+    const authorIdx = findIdx(['author', 'tác giả', 'tac gia'], 1);
+    const coverIdx = findIdx(['cover', 'ảnh bìa', 'anh bia', 'image', 'hình'], 2);
+    const statusIdx = findIdx(['status', 'trạng thái', 'trang thai'], 3);
+
+    return rows
+      .slice(1)
+      .map((cols) => ({
+        title: cols[titleIdx] || '',
+        author: cols[authorIdx] || '',
+        cover: cols[coverIdx] || '',
+        status: normalizeStatus(cols[statusIdx]),
+      }))
+      .filter((b) => b.title);
   }
 
   function getFilteredBooks() {
@@ -86,17 +162,11 @@
     const list = state.books.filter((book) => {
       if (state.status !== 'all' && (book.status || 'unread') !== state.status) return false;
       if (!q) return true;
-      const hay = [book.title, book.author, book.category, book.shelf, ...(book.tags || [])]
-        .join(' ')
-        .toLowerCase();
-      return hay.includes(q);
+      return `${book.title || ''} ${book.author || ''}`.toLowerCase().includes(q);
     });
 
     if (state.sort === 'title') {
       return [...list].sort((a, b) => (a.title || '').localeCompare(b.title || '', 'vi'));
-    }
-    if (state.sort === 'rating') {
-      return [...list].sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0));
     }
     return list;
   }
@@ -127,20 +197,16 @@
 
       const statusKey = book.status || 'unread';
       const statusLabel = STATUS_LABELS[statusKey] || 'Chưa đọc';
-      const starsHtml = renderStars(book.rating);
 
       card.innerHTML = `
         <div class="cover-stage">${buildCoverBox(book)}</div>
         <div class="card-info">
           <h3 class="book-title">${escapeHtml(book.title)}</h3>
           <p class="book-author">${escapeHtml(book.author || 'Chưa rõ tác giả')}</p>
-          ${book.category ? `<span class="book-cat-chip">${escapeHtml(book.category)}</span>` : ''}
-          ${book.shelf ? `<span class="book-shelf-loc">&#128205; ${escapeHtml(book.shelf)}</span>` : ''}
           <div class="book-footer-meta">
             <span class="status-chip status-${escapeHtml(statusKey)}">
               <span class="dot"></span>${escapeHtml(statusLabel)}
             </span>
-            ${starsHtml}
           </div>
         </div>
       `;
@@ -157,15 +223,9 @@
     el.previewCoverStage.innerHTML = buildCoverBox(book);
     el.previewTitle.textContent = book.title || '';
     el.previewAuthor.textContent = book.author || '';
-    el.previewShelf.innerHTML = book.shelf ? `&#128205; ${escapeHtml(book.shelf)}` : '';
     el.previewMetaRow.innerHTML = `
       <span class="status-chip status-${escapeHtml(statusKey)}"><span class="dot"></span>${escapeHtml(statusLabel)}</span>
-      ${book.rating ? renderStars(book.rating) : ''}
     `;
-    el.previewDesc.textContent = book.description || '';
-    el.previewTags.innerHTML = (book.tags || [])
-      .map((t) => `<span class="preview-tag">${escapeHtml(t)}</span>`)
-      .join('');
 
     el.previewModal.classList.add('open');
   }
@@ -221,17 +281,39 @@
     });
   }
 
+  async function loadFromCsvUrl(url) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const text = await res.text();
+    const rows = parseCsv(text);
+    return mapCsvRowsToBooks(rows);
+  }
+
   async function init() {
     bindEvents();
 
-    if (Array.isArray(window.LIBRARY_BOOKS)) {
-      state.books = window.LIBRARY_BOOKS;
-    } else {
+    const sheetUrl = toGoogleSheetCsvUrl(window.LIBRARY_CONFIG?.sheetCsvUrl);
+    if (sheetUrl) {
       try {
-        const res = await fetch('data/books.json');
-        if (res.ok) state.books = await res.json();
+        state.books = await loadFromCsvUrl(sheetUrl);
       } catch (err) {
-        console.warn('Could not load data/books.json:', err);
+        console.warn('Không tải được Google Sheet CSV, chuyển sang nguồn dự phòng:', err);
+      }
+    }
+
+    if (state.books.length === 0) {
+      try {
+        state.books = await loadFromCsvUrl('data/books.csv');
+      } catch {
+        // Fallback when opened directly via file:// without a local server
+        if (Array.isArray(window.LIBRARY_BOOKS)) {
+          state.books = window.LIBRARY_BOOKS.map((b) => ({
+            title: b.title || '',
+            author: b.author || '',
+            cover: b.cover || '',
+            status: normalizeStatus(b.status),
+          }));
+        }
       }
     }
 
