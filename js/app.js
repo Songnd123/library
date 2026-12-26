@@ -14,10 +14,12 @@
     sort: 'default',
     query: '',
     view: 'grid',
+    page: 1,
   };
 
   const el = {
     container: document.getElementById('booksContainer'),
+    pagination: document.getElementById('pagination'),
     searchInput: document.getElementById('searchInput'),
     statusPills: document.getElementById('statusPills'),
     sortSelect: document.getElementById('sortSelect'),
@@ -239,12 +241,51 @@
     el.statCompleted.textContent = `Đã đọc: ${completed}`;
   }
 
+  function getGridColumns() {
+    const width = el.container.clientWidth || window.innerWidth - 84;
+    const minCard = window.innerWidth <= 640 ? 145 : 165;
+    const gap = window.innerWidth <= 640 ? 12 : 14;
+    return Math.max(1, Math.floor((width + gap) / (minCard + gap)));
+  }
+
+  function getPageSize() {
+    if (state.view === 'list') return 8;
+    return getGridColumns() * 2;
+  }
+
+  function renderPagination(totalItems, pageSize) {
+    const totalPages = Math.ceil(totalItems / pageSize);
+    if (totalPages <= 1) {
+      el.pagination.innerHTML = '';
+      return;
+    }
+
+    let html = `<button class="page-btn" data-page="${state.page - 1}" ${state.page <= 1 ? 'disabled' : ''}>&larr; Trước</button>`;
+    for (let p = 1; p <= totalPages; p += 1) {
+      html += `<button class="page-btn ${p === state.page ? 'active' : ''}" data-page="${p}">${p}</button>`;
+    }
+    html += `<button class="page-btn" data-page="${state.page + 1}" ${state.page >= totalPages ? 'disabled' : ''}>Sau &rarr;</button>`;
+
+    el.pagination.innerHTML = html;
+    el.pagination.querySelectorAll('[data-page]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextPage = Number(btn.getAttribute('data-page'));
+        if (nextPage >= 1 && nextPage <= totalPages && nextPage !== state.page) {
+          state.page = nextPage;
+          renderBooks();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      });
+    });
+  }
+
   function renderBooks() {
     const books = getFilteredBooks();
     el.container.className = state.view === 'list' ? 'books-container list-view' : 'books-container';
     el.container.innerHTML = '';
 
     if (books.length === 0) {
+      el.pagination.innerHTML = '';
       const isFileProtocol = window.location.protocol === 'file:';
       el.container.innerHTML = isFileProtocol && state.books.length === 0
         ? '<div class="empty-state">Trình duyệt chặn tải Google Sheet khi mở trực tiếp bằng <code>file://</code> (CORS). Hãy mở trên <b>GitHub Pages</b> hoặc chạy <code>python3 -m http.server 8000</code> rồi vào <code>http://localhost:8000</code>.</div>'
@@ -252,7 +293,15 @@
       return;
     }
 
-    books.forEach((book) => {
+    const pageSize = getPageSize();
+    const totalPages = Math.ceil(books.length / pageSize);
+    if (state.page > totalPages) state.page = totalPages;
+    if (state.page < 1) state.page = 1;
+
+    const start = (state.page - 1) * pageSize;
+    const visibleBooks = books.slice(start, start + pageSize);
+
+    visibleBooks.forEach((book) => {
       const card = document.createElement('article');
       card.className = 'book-card';
 
@@ -292,6 +341,8 @@
       card.addEventListener('click', () => openPreview(book));
       el.container.appendChild(card);
     });
+
+    renderPagination(books.length, pageSize);
   }
 
   function openPreview(book) {
@@ -316,6 +367,7 @@
   function bindEvents() {
     el.searchInput.addEventListener('input', (e) => {
       state.query = e.target.value;
+      state.page = 1;
       renderBooks();
     });
 
@@ -324,17 +376,20 @@
         el.statusPills.querySelectorAll('.pill').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         state.status = btn.getAttribute('data-status');
+        state.page = 1;
         renderBooks();
       });
     });
 
     el.sortSelect.addEventListener('change', (e) => {
       state.sort = e.target.value;
+      state.page = 1;
       renderBooks();
     });
 
     el.gridViewBtn.addEventListener('click', () => {
       state.view = 'grid';
+      state.page = 1;
       el.gridViewBtn.classList.add('active');
       el.listViewBtn.classList.remove('active');
       renderBooks();
@@ -342,9 +397,16 @@
 
     el.listViewBtn.addEventListener('click', () => {
       state.view = 'list';
+      state.page = 1;
       el.listViewBtn.classList.add('active');
       el.gridViewBtn.classList.remove('active');
       renderBooks();
+    });
+
+    let resizeTimer;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => renderBooks(), 150);
     });
 
     el.themeToggle.addEventListener('click', () => {

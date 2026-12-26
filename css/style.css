@@ -45,12 +45,13 @@ body {
   background: var(--bg-outer);
   color: var(--text-main);
   min-height: 100vh;
-  padding: 28px 18px;
+  padding: 14px 16px;
   transition: background 0.2s, color 0.2s;
 }
 
 .app-shell {
-  max-width: 1220px;
+  width: 100%;
+  max-width: 100%;
   margin: 0 auto;
 }
 
@@ -670,6 +671,49 @@ body.dark .preview-cover-stage {
   text-align: center;
   padding: 48px 16px;
   color: var(--text-muted);
+}
+
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+
+.pagination:empty {
+  display: none;
+}
+
+.page-btn {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.page-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.page-btn.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.page-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 @media (max-width: 640px) {
